@@ -1,0 +1,10 @@
+{
+  "name": "yeonlotto-data",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "collect": "node collect.mjs",
+    "test": "node --test"
+  }
+}
