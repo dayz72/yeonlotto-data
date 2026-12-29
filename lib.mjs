@@ -42,6 +42,17 @@ export function toPension(row) {
   }
 }
 
+/** 연금복권 등수별 당첨 매수. [1등, 2등, …, 7등, 보너스] 순서예요. 아직 집계 전이면 null이에요. */
+export function toCounts(body) {
+  const rows = body?.data?.result
+  if (!Array.isArray(rows)) throw new Error('연금복권 당첨 매수 응답 구조가 달라요')
+  if (!rows.length) return null
+  const by = new Map(rows.map((r) => [int(r.wnRnk, '등수'), int(r.wnTotalCnt, '당첨 매수')]))
+  const cnt = [1, 2, 3, 4, 5, 6, 7, 8].map((r) => by.get(r))
+  if (cnt.some((x) => x === undefined || x < 0)) throw new Error('연금복권 당첨 매수에 빠진 등수가 있어요')
+  return cnt[6] > 0 ? cnt : null
+}
+
 export const GAMES = {
   lotto: {
     name: '로또645',
@@ -62,6 +73,7 @@ export const GAMES = {
     file: 'pension.json',
     url: 'https://www.dhlottery.co.kr/pt720/selectPstPt720WnList.do',
     referer: 'https://www.dhlottery.co.kr/pt720/result',
+    countsUrl: (n) => `https://www.dhlottery.co.kr/pt720/selectPstPt720WnInfo.do?srchPsltEpsd=${n}`,
     rows: (body) => body?.data?.result,
     map: toPension,
     first: '2020-05-07T19:05:00+09:00',

@@ -39,6 +39,30 @@ test('연금복권은 앞자리 0을 지켜요', async () => {
   const a = await run(pension, { data: { result: [P(1), P(2)] } }, { at })
   assert.deepEqual(a.saved.draws[1], { n: 2, d: '2020-05-14', group: 3, num: '012345', bonus: '000077' })
 })
+test('연금복권 당첨 매수를 채우고, 실패해도 번호는 저장해요', async () => {
+  const at = Date.parse('2020-05-14T19:10:00+09:00')
+  const dir = await mkdtemp(join(tmpdir(), 'c-'))
+  const rows = [1, 2, 3, 4, 5, 6, 7, 8].map((r) => ({ wnRnk: r, wnTotalCnt: r * 10 }))
+  const go = async (counts) => {
+    const asked = []
+    const fetchFn = async (url) => {
+      if (url.includes('WnList')) return Response.json({ data: { result: [P(1), P(2)] } })
+      asked.push(url.split('=')[1])
+      return counts()
+    }
+    const r = await collect(pension, { dir, now: at, fetchFn, wait: async () => {} })
+    return { ...r, asked, draws: JSON.parse(await readFile(join(dir, 'pension.json'), 'utf8')).draws }
+  }
+  const a = await go(() => new Response('', { status: 500 }))
+  assert.match(a.warning, /2회 당첨 매수/)
+  assert.deepEqual(a.draws.map((d) => [d.n, d.cnt]), [[1, undefined], [2, undefined]])
+  const pending = await go(() => Response.json({ data: { result: [] } }))
+  assert.deepEqual([pending.warning, pending.draws[1].cnt], [null, undefined])
+  const b = await go(() => Response.json({ data: { result: rows } }))
+  assert.deepEqual([b.asked, b.draws[1].cnt], [['2', '1'], [10, 20, 30, 40, 50, 60, 70, 80]])
+  const c = await go(() => assert.fail('이미 채운 회차는 다시 묻지 않아요'))
+  assert.deepEqual([c.asked, c.changed], [[], false])
+})
 test('이상한 응답이면 실패하고 기존 파일을 지켜요', async () => {
   const { dir } = await run(lotto, list(L(1), L(2)))
   const before = await readFile(join(dir, 'draws.json'), 'utf8')
